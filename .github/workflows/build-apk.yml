@@ -1,0 +1,44 @@
+name: Build Text Scanner APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Prepare OCR web assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/www/vendor/core app/src/main/assets/www/lang
+          cp index.html app/src/main/assets/www/index.html
+          cp tesseract.min.js worker.min.js pdf.min.js pdf.worker.min.js app/src/main/assets/www/vendor/
+          cp tesseract-core*.js app/src/main/assets/www/vendor/core/
+          cp ben.traineddata.gz eng.traineddata.gz app/src/main/assets/www/lang/
+      - name: Install Android platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TextScanner-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
